@@ -208,10 +208,11 @@ class PolicyRuntime:
 
 
 def _resolve(name: str, base: Path | None) -> Path:
+    """A file a policy names: relative to the policy file first, then to the working directory."""
     path = Path(name).expanduser()
-    if path.is_absolute() or path.exists() or base is None:
+    if path.is_absolute() or base is None:
         return path
-    return base / name if (base / name).exists() else path
+    return base / path if (base / path).exists() else path
 
 
 def build_detector(spec: DetectorSpec, base: Path | None, files: list[Path]) -> Detector:

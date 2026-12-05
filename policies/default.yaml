@@ -53,7 +53,7 @@ rules:
 
   - id: customer-names
     description: Names from the customer list
-    detector: { type: keywords, file: policies/customers.txt, case_insensitive: true }
+    detector: { type: keywords, file: customers.txt, case_insensitive: true }
     action: redact
     severity: medium
 
@@ -87,8 +87,8 @@ rules:
     severity: low
 
   - id: internal-hostnames
-    description: Example plugin detector (policies/my_detector.py)
-    detector: { type: plugin, module: policies.my_detector, function: detect }
+    description: Example plugin detector (my_detector.py next to this file)
+    detector: { type: plugin, module: my_detector, function: detect }
     action: log
     severity: low
 

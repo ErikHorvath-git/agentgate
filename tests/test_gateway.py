@@ -285,8 +285,13 @@ def test_dry_run_sends_nothing_and_answers_with_a_well_formed_message(
     assert FAKE_KEY not in text and SESSION not in text
     assert gate.mock.received == []  # nothing is forwarded in a dry run, whatever the decision
     record = gate.records()[0]
-    assert record["state"] in ("DRY_RUN", "BLOCKED")
-    assert gate.detail(record["id"])["reinspect"]["ran"] is (would != "blocked")  # steps 1 to 5 still ran
+    assert record["state"] == "DRY_RUN" and record["states"][:2] == ["HELD", "INSPECTED"]
+    assert record["would"] == {"released with 1 redaction": "release", "blocked": "block"}.get(
+        would, "approve"
+    )
+    # steps 1 to 5 still ran (a request that would be blocked stops before a filtered body exists)
+    assert gate.detail(record["id"])["reinspect"]["ran"] is (would != "blocked")
+    assert [e["state"] for e in gate.audit() if e["kind"] == "request"] == ["DRY_RUN"]
 
 
 def test_dry_run_answers_token_counting_and_other_calls_locally(start: Start) -> None:

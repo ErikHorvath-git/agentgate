@@ -223,31 +223,30 @@ class Gate:
             self._prepare_forward(flow)
             return
 
-        if evaluation.decision == "block":
-            self._answer_block(flow, record, runtime, evaluation.reasons, stream, evaluation)
-            self._audit("request", **self._entry(record, evaluation))
-            return
-
         if mode == "dry_run":
             record.would, record.decision = evaluation.decision, "dry_run"
+            redactions = evaluation.counts().get("redact", 0)
             would = {
-                "release": "released"
-                + (
-                    f" with {evaluation.counts().get('redact', 0)} redaction(s)"
-                    if evaluation.modified
-                    else " unmodified"
-                ),
+                "release": f"released with {redactions} redaction(s)"
+                if evaluation.modified
+                else "released unmodified",
                 "approve": "held for operator approval",
+                "block": "blocked",
             }[evaluation.decision]
             text = synthetic.explain(
                 f"agentgate dry run: nothing was sent to the model API. In enforce mode this request would have been {would}.",
                 record.id,
                 evaluation.reasons,
-                record.findings,
+                record.findings + record.reinspect.get("findings", []),
             )
             self._answer(flow, record, text, stream)
             record.move(DRY_RUN)
             record.stage("dry_run", f"synthetic response; would have been {would}")
+            self._audit("request", **self._entry(record, evaluation))
+            return
+
+        if evaluation.decision == "block":
+            self._answer_block(flow, record, runtime, evaluation.reasons, stream, evaluation)
             self._audit("request", **self._entry(record, evaluation))
             return
 
