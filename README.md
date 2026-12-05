@@ -34,27 +34,22 @@ every match masked. Right: what the model provider receives.</sub>
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["Coding agent<br/>(Claude Code)"] -->|"ANTHROPIC_BASE_URL"| C
+flowchart TB
+    A["Coding agent (Claude Code)"] -->|"ANTHROPIC_BASE_URL"| C
 
-    subgraph G["agentgate · 127.0.0.1"]
-        direction LR
-        C["1 Capture"] --> H["2 Hold<br/>state HELD"]
-        H --> I["3 Inspect<br/>detectors → findings"]
-        I --> F["4 Filter<br/>log · redact · block · approve"]
-        F --> R["5 Re-inspect<br/>the filtered request"]
-        R --> D{"decision"}
-        D -->|"needs a person"| O["Operator<br/>Approve / Deny"]
-        O -->|"approved"| REL["6 Release"]
-        D -->|"clean"| REL
-        D -->|"block · denied · timeout · any error"| S["Synthetic answer<br/>nothing is sent"]
+    subgraph G["agentgate on 127.0.0.1"]
+        C["1 · Capture"] --> H["2 · Hold"]
+        H --> I["3 · Inspect: detectors produce findings"]
+        I --> F["4 · Filter: log, redact, block or approve"]
+        F --> R["5 · Re-inspect the filtered request"]
+        R --> D{"Decision"}
+        D -->|"needs a person"| O["Operator: Approve or Deny"]
     end
 
-    REL --> U["Model API"]
-    U -.->|"response: inspected and logged, not modified"| A
-    S -.-> A
-    F -.-> L[("Audit log<br/>hash-chained JSONL")]
-    D -.-> L
+    D -->|"clean"| REL["6 · Release to the model API"]
+    O -->|"approved"| REL
+    D -->|"block or any error"| S["Local answer, nothing is sent"]
+    O -->|"denied or timeout"| S
 ```
 
 1. **Capture.** The agent talks to `http://127.0.0.1:8787` instead of the API. mitmproxy runs
@@ -101,14 +96,14 @@ Start with `--mode monitor` if you want to watch for a day before anything is re
 blocked, or `--mode dry_run` to see decisions without sending a single request to the provider.
 
 ```text
-agentgate run [--policy FILE] [--mode monitor|enforce|dry_run] [--listen 127.0.0.1:8787]
-              [--upstream https://api.anthropic.com] [--ui 127.0.0.1:8788] [--no-ui] [--out out]
-agentgate policy test <policy.yaml> <request.json>    findings, decision and redaction diff, no proxy
-agentgate policy check <policy.yaml>                  validate and list the rules
-agentgate audit verify <audit.jsonl> [--expect-head HASH]
-agentgate audit body <file.enc>                       decrypt a stored body (store_bodies: true)
-agentgate keygen                                      fresh AGENTGATE_HMAC_KEY / AGENTGATE_BODY_KEY
-agentgate mock-upstream                               the fake model API the demo and the tests use
+agentgate run [--policy FILE] [--mode monitor|enforce|dry_run] [--out out] [--no-ui]
+              [--listen 127.0.0.1:8787] [--ui 127.0.0.1:8788] [--upstream URL]
+agentgate policy test POLICY REQUEST.json    findings, decision, redaction diff; no proxy
+agentgate policy check POLICY                validate and list the rules
+agentgate audit verify LOG [--expect-head HASH]
+agentgate audit body FILE.enc                decrypt a stored body (store_bodies: true)
+agentgate keygen                             fresh HMAC and body keys
+agentgate mock-upstream                      the fake model API of the demo and the tests
 ```
 
 ## The demo
