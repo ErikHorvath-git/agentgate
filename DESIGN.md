@@ -76,8 +76,15 @@ Order of the stages, each timestamped in the record's timeline:
    `AWAITING_APPROVAL`) for the operator or the timeout. The operator sees the filtered
    request, i.e. exactly what would leave the machine.
 7. **release** – the filtered body replaces the request content; mitmproxy fixes
-   `Content-Length` and re-applies the original `Content-Encoding`. In `dry_run` this step is
-   replaced by a synthetic response.
+   `Content-Length` and re-applies the original `Content-Encoding`. The audit entry is written
+   before the request is released.
+
+In `dry_run` stages 1–5 run as above, then the request ends in state `DRY_RUN` whatever the
+decision was (including a would-be block, and without waiting for an approval); the audit entry
+and the synthetic answer say what `enforce` would have done (`would: release | approve | block`).
+
+An `approve` finding whose value a `redact` finding in the same string already replaces is
+downgraded to `log`: the value does not leave the machine, so there is nothing to approve.
 
 ### Modes
 
@@ -149,16 +156,18 @@ Rules that follow from the API:
 ## 5. Policy
 
 YAML, validated by pydantic (`extra="forbid"`, so a typo is an error, not a silently ignored
-key). See `policies/example.yaml` and the README for the full reference.
+key). See `policies/default.yaml` and the README for the full reference.
 
 - `mode`, `default_action`, `approval {timeout_seconds, on_timeout, remember}`,
-  `hmac_key_env`, `block_response`, `non_message_paths`, `audit {store_bodies, body_key_env}`,
+  `hmac_key_env`, `block_response`, `non_message_paths`, `store_bodies`, `body_key_env`,
   `rules[]`, `allowlist[]`.
-- A rule: `id`, `description`, `detector {type, …}`, `scopes` (default `[all]`), `action`
+- A rule: `id`, `description`, `detector {type, …}`, `scopes` (default: all, except `path` → `tool_result` and `size` → `request`, `image`, `document`), `action`
   (default `default_action`), `severity`, `label`.
 - Allowlist entries remove findings: `{rule, value}` (exact match text) and
   `{rule, path_glob}` (the finding sits in a tool call or tool result for a file matching the
   glob). `rule: all` applies to every rule.
+- File names in a policy (keyword lists, plugin modules) are resolved next to the policy file
+  first, then in the working directory.
 - **Policy hash** = SHA-256 over the policy file and every file it references (keyword
   lists). It is written into every audit entry.
 - **Hot reload**: the files are polled once a second. A new version is parsed, validated and
@@ -175,10 +184,11 @@ key). See `policies/example.yaml` and the README for the full reference.
 | Policy file invalid at start | gateway does not start | same |
 | Policy file invalid on reload | old policy stays active, error logged | same |
 | Body is not valid JSON on a Messages path | block | logged, forwarded |
-| A detector raises | block, finding `detector-error` | logged, forwarded |
+| A detector raises | block: a finding for that rule with action `block` and the exception type in its note | logged, forwarded |
 | `redact` matches in a non-modifiable segment | block | logged |
 | Re-inspection still finds a `redact`/`block` match | block | — |
 | Approval timeout | `on_timeout` (default `block`) | — |
+| The client closed the connection while the request was held | block: an approval that arrives later does not send a request nobody waits for | — |
 | Any other exception in the pipeline | block (HTTP 500-style synthetic answer is *not* used; the request is answered as blocked) | logged, forwarded |
 | Audit log cannot be written | block | logged, forwarded |
 | Paths other than `/v1/messages*` | `non_message_paths`: `pass` (default) or `block`; never forwarded in `dry_run` | forwarded |
@@ -220,3 +230,18 @@ cannot approve a request.
 Response modification, re-hydrating placeholders in tool calls, OCR of images, transparent
 (netns/TUN) capture of traffic that does not use `ANTHROPIC_BASE_URL`, other providers'
 wire formats, multi-user operation.
+
+## 10. Deviations from the brief
+
+The brief's Python 3.11+ holds: mitmproxy 12 needs 3.12, so on 3.11 the dependency range
+resolves to mitmproxy 11.0, and the test suite passes on both.
+
+- **Rule set of the example policy.** `policies/default.yaml` follows the example in the brief
+  and adds a `canary` rule (the demo's planted tokens), IBAN and credit-card rules, and an
+  e-mail rule on `log`. The keyword rule is called `customer-names` because the list holds
+  names; e-mail addresses are covered by the builtin.
+- **`path` rules act on tool results by default**, not on the tool call that names the file:
+  redacting or blocking the path string itself protects nothing. Add `tool_use_input` to the
+  rule's scopes to flag the call as well.
+- **Two states beyond the brief's list**: `AWAITING_APPROVAL` (visible while a request waits
+  for the operator) and `PASSED` (monitor mode, and calls that are not Messages API requests).
