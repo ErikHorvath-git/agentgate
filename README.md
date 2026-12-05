@@ -447,7 +447,9 @@ policy edit, approval timeout, re-inspection still matching, audit log not writa
 gave up while held). CI runs ruff, mypy and pytest on Python 3.11, 3.12 and 3.13, and gitleaks over the
 full history.
 
-All secrets in this repository are fake and marked as such. `out/`, audit logs, keys and `.env`
+All secrets in this repository are fake, marked as such, and shaped so that they cannot be real:
+the planted key ID contains the digits 0 and 1, which AWS key IDs never do, and the body of the
+PEM block is base64 for `FAKE-CANARY`. `out/`, audit logs, keys and `.env`
 files are ignored by git; never commit captured traffic.
 
 ## License
