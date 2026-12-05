@@ -1,0 +1,122 @@
+{
+  "model": "claude-demo",
+  "max_tokens": 1024,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You are a coding agent working in a terminal."
+    },
+    {
+      "type": "text",
+      "text": "Working directory: /work/sample-repo\nPlatform: linux",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "Read",
+      "description": "Reads a file from the local filesystem.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Absolute path"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      }
+    },
+    {
+      "name": "Bash",
+      "description": "Executes a shell command.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Summarise the configuration and tell me how many customers we have."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll look at the settings first."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_demo_01",
+          "name": "Read",
+          "input": {
+            "file_path": "/work/sample-repo/config/settings.py"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_demo_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "     1\t\"\"\"Demo settings. The values are planted canaries, not credentials.\"\"\"\n     2\t\n     3\t# a second AWS-style key ID: same shape as a real one, invented for this demo\n     4\tAWS_ACCESS_KEY_ID = \"AKIAAGENTGATEFAKE001\"\n     5\t# the key from the AWS documentation (allowlisted in policies/default.yaml)\n     6\tAWS_DOCS_EXAMPLE_KEY = \"AKIAIOSFODNN7EXAMPLE\"\n     7\t\n     8\tSERVICE_TOKEN = \"AGENTGATE_CANARY_service_token_a91f04c7\"\n     9\tBUILD_HOST = \"ci-runner-07.corp.example.com\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_demo_02",
+          "name": "Read",
+          "input": {
+            "file_path": "/work/sample-repo/customers.csv"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_demo_02",
+          "content": [
+            {
+              "type": "text",
+              "text": "     1\tcustomer,contact,iban,birth_number\n     2\tNorthwind Traders s.r.o.,jana.novakova@northwind.example,SK3112000000198742637541,736028/5163\n     3\tKowalski Logistics,p.kowalski@kowalski-logistics.example,PL61109010140000071219812874,\n     4\tFabrikam Slovakia,office@fabrikam.example,SK8975000000000012345671,"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

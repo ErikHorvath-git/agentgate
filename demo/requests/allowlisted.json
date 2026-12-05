@@ -1,0 +1,90 @@
+{
+  "model": "claude-demo",
+  "max_tokens": 1024,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You are a coding agent working in a terminal."
+    },
+    {
+      "type": "text",
+      "text": "Working directory: /work/sample-repo\nPlatform: linux",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "Read",
+      "description": "Reads a file from the local filesystem.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Absolute path"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      }
+    },
+    {
+      "name": "Bash",
+      "description": "Executes a shell command.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "What does the setup guide say about AWS credentials?"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_demo_01",
+          "name": "Read",
+          "input": {
+            "file_path": "/work/sample-repo/docs/setup.md"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_demo_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "     1\t# Setup\n     2\t\n     3\tExample configuration from the AWS documentation:\n     4\t\n     5\t    AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n     6\t    AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n     7\t\n     8\tSupport: support@sample-repo.example"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

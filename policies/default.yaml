@@ -1,0 +1,97 @@
+# agentgate policy — the reference example. Every option is explained in the README,
+# section "Writing policies". Try a change before you rely on it:
+#
+#   agentgate policy test policies/default.yaml demo/requests/redact.json
+#
+mode: enforce            # monitor (log only) | enforce | dry_run
+default_action: log      # action of a rule that names none
+
+approval:
+  timeout_seconds: 120
+  on_timeout: block      # fail closed: an unanswered request is not sent
+  remember: session      # an approved (or denied) value is not asked about again in this run
+
+hmac_key_env: AGENTGATE_HMAC_KEY   # key for the placeholders; unset = a random key per run
+block_response: message  # message: the agent gets an explanation as an assistant message | error: HTTP 403
+non_message_paths: pass  # calls that are not /v1/messages (no content to inspect): pass | block
+store_bodies: false      # true: keep encrypted request bodies next to the audit log
+body_key_env: AGENTGATE_BODY_KEY
+
+rules:
+  - id: aws-access-key
+    description: AWS access key ID
+    detector: { type: regex, pattern: '\b(?:AKIA|ASIA)[0-9A-Z]{16}\b' }
+    scopes: [tool_result, user_text, tool_use_input]
+    action: redact
+    severity: high
+
+  - id: private-key
+    description: PEM private key header
+    detector: { type: regex, pattern: '-----BEGIN [A-Z ]*PRIVATE KEY-----' }
+    scopes: [all]
+    action: block
+    severity: critical
+
+  - id: env-files
+    description: Contents of .env files and anything under a secrets/ directory read by the agent
+    detector: { type: path, globs: ['**/.env', '**/.env.*', '**/secrets/**'] }
+    action: block
+    severity: high
+
+  - id: canary
+    description: Planted canary tokens (the demo repository uses them)
+    detector: { type: regex, pattern: 'AGENTGATE_CANARY_[A-Za-z0-9_]{8,}' }
+    action: redact
+    severity: high
+
+  - id: high-entropy-token
+    description: Long random-looking strings in tool output
+    detector: { type: entropy, min_length: 24, min_entropy: 4.2, charset: base64 }
+    scopes: [tool_result]
+    action: approve
+    severity: medium
+
+  - id: customer-names
+    description: Names from the customer list
+    detector: { type: keywords, file: policies/customers.txt, case_insensitive: true }
+    action: redact
+    severity: medium
+
+  - id: pii-rodne-cislo
+    description: Slovak birth number (rodné číslo), validated with the mod-11 check
+    detector: { type: builtin, name: sk_rodne_cislo }
+    action: redact
+    severity: high
+
+  - id: pii-iban
+    detector: { type: builtin, name: iban }
+    action: redact
+    severity: medium
+
+  - id: pii-credit-card
+    detector: { type: builtin, name: credit_card }
+    action: redact
+    severity: high
+
+  - id: pii-email
+    description: E-mail addresses in tool output and user text; logged only, agents see many
+    detector: { type: builtin, name: email }
+    scopes: [tool_result, user_text]
+    action: log
+    severity: low
+
+  - id: big-upload
+    description: Unusually large request
+    detector: { type: size, max_request_kb: 2048 }
+    action: approve
+    severity: low
+
+  - id: internal-hostnames
+    description: Example plugin detector (policies/my_detector.py)
+    detector: { type: plugin, module: policies.my_detector, function: detect }
+    action: log
+    severity: low
+
+allowlist:
+  - { rule: aws-access-key, value: 'AKIAIOSFODNN7EXAMPLE', note: 'the key from the AWS documentation' }
+  - { rule: all, path_glob: 'docs/**', note: 'documentation is public' }

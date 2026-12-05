@@ -1,0 +1,3 @@
+# output of a (fake) debugging session
+session=Zk9QaVJ3TXl4VDdCc2c0ZEhMbm8yVWVKcTVhWXRDMXY
+status=ok

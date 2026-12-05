@@ -1,0 +1,5 @@
+# One keyword per line; empty lines and lines starting with # are ignored.
+# These are invented names for the demo.
+Northwind Traders s.r.o.
+Kowalski Logistics
+Fabrikam Slovakia
