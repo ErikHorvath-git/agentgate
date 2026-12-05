@@ -63,4 +63,9 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-ra"
+filterwarnings = [
+  # third-party deprecations that mitmproxy and FastAPI's test client pull in
+  "ignore:(tagMap|typeMap) is deprecated",
+  "ignore:Using `httpx` with `starlette.testclient`",
+]

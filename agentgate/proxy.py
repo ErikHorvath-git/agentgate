@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from mitmproxy import http, options
+from mitmproxy.connection import ConnectionState
 from mitmproxy.net import encoding
 from mitmproxy.tools.dump import DumpMaster
 
@@ -44,6 +45,13 @@ def _auth_kind(headers: Any) -> str:
     if authorization.lower().startswith("bearer "):
         return "oauth" if authorization[7:].startswith("sk-ant-oat") else "bearer"
     return "none"
+
+
+def _client_gone(flow: http.HTTPFlow) -> bool:
+    """True when the agent stopped waiting. A request nobody waits for is not sent later."""
+    if flow.error is not None or not flow.live:
+        return True
+    return not (flow.client_conn.state & ConnectionState.CAN_READ)
 
 
 class Gate:
@@ -296,8 +304,8 @@ class Gate:
             outcome, by = "approved", "timeout (on_timeout: release)"
         elif outcome in ("approved", "denied") and policy.remember == "session":
             self.store.remember(fingerprints, outcome)
-        if outcome == "approved" and (flow.error is not None or not flow.live):
-            outcome, by = "abandoned", "the client went away while the request was held"
+        if outcome == "approved" and _client_gone(flow):
+            outcome, by = "abandoned", "the client closed the connection while the request was held"
         record.approval.update(outcome=outcome, by=by, decided=time.time())
         record.stage("approval", f"{outcome} by {by}")
         self._audit("approval", request_id=record.id, event=outcome, by=by)

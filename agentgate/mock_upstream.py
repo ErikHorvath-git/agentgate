@@ -6,11 +6,13 @@ the proof of what would have reached the provider.
 
 from __future__ import annotations
 
-import gzip
+import contextlib
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+from mitmproxy.net import encoding
 
 from . import sse, synthetic
 
@@ -50,8 +52,10 @@ class MockUpstream:
 
             def do_POST(self) -> None:  # noqa: N802
                 raw = self.rfile.read(int(self.headers.get("content-length", "0")))
-                if self.headers.get("content-encoding", "") == "gzip":
-                    raw = gzip.decompress(raw)
+                content_encoding = self.headers.get("content-encoding", "") or "identity"
+                with contextlib.suppress(ValueError):
+                    decoded = encoding.decode(raw, content_encoding)
+                    raw = decoded if isinstance(decoded, bytes) else raw
                 path = self.path.split("?", 1)[0]
                 try:
                     body = json.loads(raw)
