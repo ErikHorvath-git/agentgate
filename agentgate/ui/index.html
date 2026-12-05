@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentgate</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0e1013; --panel: #15181d; --panel-2: #1b1f26; --line: #272c35; --text: #e6e8eb; --dim: #8b93a1;
+  --accent: #7aa2f7; --ok: #5ec48a; --warn: #e0af55; --bad: #ef6b73; --violet: #b592f0; --cyan: #58c4d4;
+  --del-bg: rgba(239,107,115,.13); --add-bg: rgba(94,196,138,.13); --mark-del: rgba(239,107,115,.34); --mark-add: rgba(94,196,138,.32);
+  --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #f5f6f8; --panel: #ffffff; --panel-2: #f0f2f5; --line: #dde1e7; --text: #1a1d22; --dim: #626b7a;
+    --accent: #2f5fd0; --ok: #1f8a53; --warn: #a66b00; --bad: #c9303b; --violet: #7446c9; --cyan: #0f7f91;
+    --del-bg: rgba(201,48,59,.08); --add-bg: rgba(31,138,83,.09); --mark-del: rgba(201,48,59,.22); --mark-add: rgba(31,138,83,.24); }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+header { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.brand { font-weight: 700; letter-spacing: .2px; font-size: 16px; display: flex; align-items: center; gap: 9px; }
+.brand svg { display: block; }
+.facts { display: flex; gap: 18px; flex-wrap: wrap; color: var(--dim); font-size: 12.5px; align-items: center; }
+.facts b { color: var(--text); font-weight: 500; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; letter-spacing: .3px; border: 1px solid currentColor; white-space: nowrap; }
+.s-HELD, .s-INSPECTED { color: var(--dim); } .s-REDACTED { color: var(--violet); } .s-AWAITING_APPROVAL { color: var(--warn); }
+.s-RELEASED, .s-PASSED { color: var(--ok); } .s-BLOCKED { color: var(--bad); } .s-DRY_RUN { color: var(--cyan); }
+.m-enforce { color: var(--ok); } .m-monitor { color: var(--accent); } .m-dry_run { color: var(--cyan); }
+.a-block { color: var(--bad); } .a-approve { color: var(--warn); } .a-redact { color: var(--violet); } .a-log { color: var(--dim); }
+.banner { padding: 8px 18px; background: var(--del-bg); border-bottom: 1px solid var(--line); color: var(--bad); font-size: 13px; white-space: pre-wrap; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 27%) 1fr; }
+#list { border-right: 1px solid var(--line); overflow: auto; }
+#detail { overflow: auto; padding: 18px 22px 60px; }
+.row { display: grid; grid-template-columns: 62px 1fr auto; gap: 4px 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: center; }
+.row:hover { background: var(--panel); } .row.sel { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
+.row .time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.row .what { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .sub { grid-column: 2 / 4; color: var(--dim); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.badge { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); }
+.empty { color: var(--dim); padding: 40px 24px; text-align: center; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--dim); margin: 26px 0 9px; font-weight: 600; }
+.title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.title .id { font-family: var(--mono); font-size: 15px; }
+.chain { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; color: var(--dim); }
+.approve { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: 8px; background: rgba(224,175,85,.08); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+button { font: inherit; font-weight: 600; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
+button.yes { background: var(--ok); border-color: var(--ok); color: #07130c; } button.no { background: transparent; border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+.reasons { margin: 12px 0 0; padding-left: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.grid > div { background: var(--panel); padding: 8px 11px; min-width: 0; }
+.grid .k { color: var(--dim); font-size: 11.5px; } .grid .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11.5px; color: var(--dim); font-weight: 600; background: var(--panel-2); }
+tr:last-child td { border-bottom: 0; }
+td.path { font-family: var(--mono); font-size: 12px; word-break: break-all; min-width: 180px; }
+td.nw { white-space: nowrap; }
+th, td { font-size: 13px; }
+td.note { color: var(--dim); font-size: 12.5px; }
+.hunk { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; background: var(--panel); }
+.hunk .hh { display: flex; gap: 10px; align-items: center; padding: 6px 10px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
+.hunk .cols { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 10px; font-size: 11.5px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.diff { display: grid; grid-template-columns: 38px 1fr 1fr; font-family: var(--mono); font-size: 12px; }
+.diff > div { padding: 1px 8px; white-space: pre-wrap; word-break: break-word; min-height: 19px; }
+.diff .n { color: var(--dim); text-align: right; user-select: none; padding-right: 6px; }
+.diff .l { border-right: 1px solid var(--line); }
+.diff .l.c { background: var(--del-bg); } .diff .r.c { background: var(--add-bg); } .diff .none { background: var(--panel-2); }
+.diff .gap { grid-column: 1 / 4; color: var(--dim); background: var(--panel-2); text-align: center; font-size: 11px; }
+mark { color: inherit; border-radius: 3px; padding: 0 2px; } mark.del { background: var(--mark-del); } mark.add { background: var(--mark-add); }
+.ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); }
+.tl { display: grid; grid-template-columns: 96px 130px 78px 1fr; gap: 0 12px; font-size: 12.5px; }
+.tl > div { padding: 4px 0; border-bottom: 1px solid var(--line); } .tl .st { font-weight: 600; } .tl .ms { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+.mt { margin-top: 10px; } details { margin-top: 10px; } summary { cursor: pointer; color: var(--dim); }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } #list { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8a8 8 0 0 1 16 0v13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21v-9h6v9" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>
+    agentgate
+  </div>
+  <div class="facts" id="facts"></div>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main>
+  <section id="list" aria-label="Requests"></section>
+  <section id="detail" aria-live="polite"></section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+// Everything from a request is inserted as text nodes, never as HTML.
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === "class") el.className = value; else if (key.startsWith("on")) el.addEventListener(key.slice(2), value); else el.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) el.append(child.nodeType ? child : document.createTextNode(String(child)));
+  return el;
+}
+const time = (t) => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+const timeMs = (t) => { const d = new Date(t * 1000); return d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); };
+const kb = (n) => n == null ? "–" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " kB" : (n / 1048576).toFixed(2) + " MB";
+const short = (s, n = 12) => s ? s.slice(0, n) : "–";
+const pill = (cls, text) => h("span", { class: "pill " + cls }, text);
+const stateName = (s) => s.replaceAll("_", " ");
+
+let selected = null, shown = null, shownUpdated = 0, requests = [], lastList = "";
+
+function renderFacts(status) {
+  const facts = $("facts");
+  facts.replaceChildren(...[
+    pill("m-" + status.mode, (status.mode || "").replace("_", " ").toUpperCase()),
+    h("span", {}, h("b", {}, status.listen || ""), " → ", h("b", {}, status.upstream || "")),
+    h("span", {}, "policy ", h("b", { class: "mono", title: status.policy_hash }, short(status.policy_hash)), ` · ${status.rules ?? 0} rules`),
+    h("span", {}, "audit ", h("b", {}, status.audit_entries ?? 0), " entries · head ", h("b", { class: "mono", title: status.audit_head }, short(status.audit_head))),
+    status.ephemeral_key ? h("span", { title: "Set the HMAC key variable to keep placeholders stable across restarts" }, "HMAC key: per run") : null,
+  ].filter(Boolean));
+  const banner = $("banner");
+  banner.hidden = !status.policy_error;
+  banner.textContent = status.policy_error ? "Policy reload failed — the previous policy is still active.\n" + status.policy_error : "";
+}
+
+function what(r) {
+  if (r.path.endsWith("/count_tokens")) return "count_tokens";
+  if (r.path.endsWith("/v1/messages")) return r.info.model || "messages";
+  return r.method + " " + r.path;
+}
+
+function renderList() {
+  const list = $("list");
+  if (!requests.length) { list.replaceChildren(h("div", { class: "empty" }, "No requests yet. Point the agent at the gateway: ", h("code", {}, "ANTHROPIC_BASE_URL=" + (window.gateStatus?.listen || "http://127.0.0.1:8787") + " claude"))); return; }
+  list.replaceChildren(...requests.map((r) => {
+    const counts = ["block", "approve", "redact", "log"].filter((a) => r.counts[a]).map((a) => h("span", { class: "badge a-" + a }, `${a} ${r.counts[a]}`));
+    return h("div", { class: "row" + (r.id === selected ? " sel" : ""), onclick: () => select(r.id) },
+      h("span", { class: "time" }, time(r.created)),
+      h("span", { class: "what" }, what(r)),
+      pill("s-" + r.state, stateName(r.state)),
+      h("span", { class: "sub" },
+        r.info.messages != null ? h("span", {}, `${r.info.messages} messages`) : null, r.info.bytes != null ? h("span", {}, kb(r.info.bytes)) : null, ...counts,
+        r.would && r.mode !== "enforce" ? h("span", {}, "would: " + r.would) : null,
+        r.response_findings ? h("span", { class: "badge" }, `response ${r.response_findings}`) : null));
+  }));
+}
+
+// masks ("AKIA… (20 chars)") on the left and placeholders on the right are highlighted
+const MARKS = /(\[REDACTED:[\w.-]+:[0-9a-f]{8}\]|\S{0,4}… \(\d+ chars\))/g;
+function marked(text) {
+  if (text === null || text === undefined) return [];
+  return text.split(MARKS).map((part, i) => i % 2 ? h("mark", { class: part.startsWith("[REDACTED:") ? "add" : "del" }, part) : part);
+}
+
+function hunk(hk) {
+  const cells = [];
+  for (const row of hk.rows) {
+    if (row.gap) { cells.push(h("div", { class: "gap" }, "⋯")); continue; }
+    cells.push(h("div", { class: "n" }, row.n ?? ""),
+      h("div", { class: "l" + (row.c ? " c" : "") + (row.l === null ? " none" : "") }, marked(row.l)),
+      h("div", { class: "r" + (row.c ? " c" : "") + (row.r === null ? " none" : "") }, marked(row.r)));
+  }
+  return h("div", { class: "hunk" },
+    h("div", { class: "hh" }, h("span", { class: "badge" }, hk.scope), hk.path),
+    h("div", { class: "cols" }, h("span", {}, "original (matches masked)"), h("span", {}, "filtered — what is sent upstream")),
+    h("div", { class: "diff" }, cells),
+    hk.truncated ? h("div", { class: "cols" }, "… more changed lines not shown") : null);
+}
+
+function findingsTable(findings, empty) {
+  if (!findings || !findings.length) return h("p", { class: "dim" }, empty);
+  return h("table", {}, h("thead", {}, h("tr", {}, ...["Rule", "Action", "Severity", "Scope", "JSON path", "Match (masked)", "Note"].map((t) => h("th", {}, t)))),
+    h("tbody", {}, findings.map((f) => h("tr", {},
+      h("td", { class: "nw" }, h("code", {}, f.rule)), h("td", {}, h("span", { class: "pill a-" + f.action }, f.action)), h("td", {}, f.severity), h("td", { class: "nw" }, f.scope),
+      h("td", { class: "path" }, f.path), h("td", { class: "nw" }, h("code", {}, f.masked || "–")), h("td", { class: "note" }, [f.note, f.allowlisted, f.remembered].filter(Boolean).join(" · "))))));
+}
+
+async function act(id, verb, button) {
+  button.disabled = true;
+  const res = await fetch(`/api/requests/${id}/${verb}`, { method: "POST", headers: { "x-agentgate-ui": "1" } });
+  if (!res.ok) button.disabled = false;
+  await tick();
+}
+
+function renderDetail(d) {
+  const info = d.info || {}, hashes = d.hashes || {}, resp = d.response || {}, usage = resp.usage || {};
+  const parts = [
+    h("div", { class: "title" }, h("span", { class: "id" }, d.id), pill("s-" + d.state, stateName(d.state)), pill("m-" + d.mode, d.mode.replace("_", " ")), h("span", { class: "dim" }, `${d.method} ${d.path} · ${timeMs(d.created)}`)),
+    h("div", { class: "chain" }, d.states.flatMap((s, i) => [i ? "→" : null, pill("s-" + s, stateName(s))])),
+  ];
+  if (d.waiting) {
+    const left = Math.max(0, Math.round(d.deadline - Date.now() / 1000));
+    parts.push(h("div", { class: "approve" },
+      h("b", {}, "Waiting for your decision"), h("span", { class: "dim" }, `rule ${(d.approval.rules || []).join(", ")} · ${left} s left, then ${d.approval.on_timeout}`),
+      h("button", { class: "yes", onclick: (e) => act(d.id, "approve", e.target) }, "Approve"), h("button", { class: "no", onclick: (e) => act(d.id, "deny", e.target) }, "Deny")));
+  }
+  if (d.reasons && d.reasons.length) parts.push(h("ul", { class: "reasons" }, d.reasons.map((r) => h("li", {}, r))));
+  if (d.would && d.mode !== "enforce") parts.push(h("p", { class: "dim" }, `In enforce mode this request would have been: ${d.would === "release" ? (hashes.filtered !== hashes.original ? "released with redactions" : "released") : d.would === "approve" ? "held for approval" : "blocked"}.`));
+
+  const fact = (k, v, title) => h("div", {}, h("div", { class: "k" }, k), h("div", { class: "v", title: title || null }, v));
+  parts.push(h("h2", {}, "Request"), h("div", { class: "grid" },
+    fact("model", info.model || "–"), fact("messages / tools", `${info.messages ?? "–"} / ${info.tools ?? "–"}`), fact("stream", String(info.stream ?? "–")),
+    fact("size original → filtered", `${kb(hashes.bytes_original ?? info.bytes)} → ${kb(hashes.bytes_filtered)}`),
+    fact("sha256 original", h("span", { class: "mono" }, short(hashes.original, 16)), hashes.original), fact("sha256 filtered", h("span", { class: "mono" }, short(hashes.filtered, 16)), hashes.filtered),
+    fact("credential type", d.auth), fact("policy", h("span", { class: "mono" }, short(d.policy_hash, 16)), d.policy_hash)));
+
+  parts.push(h("h2", {}, `Findings (${(d.findings || []).length})`), findingsTable(d.findings, "No findings."));
+  if (d.allowed && d.allowed.length) parts.push(h("details", {}, h("summary", {}, `${d.allowed.length} allowlisted match(es)`), findingsTable(d.allowed, "")));
+
+  parts.push(h("h2", {}, "Diff: original → filtered"));
+  if (d.hunks && d.hunks.length) parts.push(...d.hunks.map(hunk));
+  else parts.push(h("p", { class: "dim" }, hashes.filtered == null ? "No filtered request exists: the request was stopped before filtering." : "The request was not modified."));
+
+  const re = d.reinspect || {};
+  parts.push(h("h2", {}, "Re-inspection of the filtered request"),
+    !re.ran ? h("p", { class: "dim" }, "Not run (the request was stopped before filtering).")
+      : re.ok ? h("p", { class: "ok" }, "✓ Clean: no redact or block rule matches in the filtered request.")
+      : h("div", {}, h("p", { class: "bad" }, "✗ Rules still match in the filtered request — blocked."), findingsTable(re.findings, "")));
+
+  if (resp.status || resp.error) {
+    parts.push(h("h2", {}, "Response (inspected, not modified)"), h("div", { class: "grid" },
+      fact("status", resp.status ?? "–"), fact("stop reason", resp.stop_reason || "–"), fact("input / output tokens", `${usage.input_tokens ?? "–"} / ${usage.output_tokens ?? "–"}`),
+      fact("cache read / write tokens", `${usage.cache_read_input_tokens ?? "–"} / ${usage.cache_creation_input_tokens ?? "–"}`), resp.error ? fact("error", resp.error, resp.error) : null));
+    if (resp.findings && resp.findings.length) parts.push(h("div", { class: "mt" }, findingsTable(resp.findings, "")));
+  }
+
+  parts.push(h("h2", {}, "Timeline"), h("div", { class: "tl" }, (d.timeline || []).flatMap((t) => [
+    h("div", { class: "dim mono" }, timeMs(t.at)), h("div", { class: "st" }, t.stage.replaceAll("_", " ")), h("div", { class: "ms" }, t.ms < 10 ? t.ms.toFixed(2) + " ms" : t.ms < 1000 ? t.ms.toFixed(0) + " ms" : (t.ms / 1000).toFixed(1) + " s"), h("div", {}, t.detail)])));
+  const detail = $("detail"), top = detail.scrollTop, same = shown === d.id;
+  detail.replaceChildren(...parts);
+  detail.scrollTop = same ? top : 0;
+  shown = d.id; shownUpdated = d.updated;
+}
+
+async function select(id) { selected = id; location.hash = id; renderList(); await loadDetail(true); }
+async function loadDetail(force) {
+  if (!selected) { $("detail").replaceChildren(h("div", { class: "empty" }, "Select a request.")); return; }
+  const summary = requests.find((r) => r.id === selected);
+  if (!force && summary && shown === selected && summary.updated === shownUpdated && !summary.waiting) return;
+  const res = await fetch("/api/requests/" + selected);
+  if (res.ok) renderDetail(await res.json());
+}
+async function tick() {
+  try {
+    const res = await fetch("/api/requests");
+    if (!res.ok) return;
+    const data = await res.json();
+    window.gateStatus = data.status; renderFacts(data.status);
+    requests = data.requests;
+    if (!selected && requests.length) selected = (location.hash.slice(1) && requests.find((r) => r.id === location.hash.slice(1)) || requests.find((r) => r.waiting) || requests[0]).id;
+    const key = JSON.stringify(requests.map((r) => [r.id, r.updated])) + selected;
+    if (key !== lastList) { lastList = key; renderList(); }
+    await loadDetail(false);
+  } catch (err) { /* the gateway is restarting */ }
+}
+tick(); setInterval(tick, 800);
+</script>
+</body>
+</html>
