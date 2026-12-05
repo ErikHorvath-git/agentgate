@@ -1,0 +1,27 @@
+# runtime output: audit logs, stored bodies, mitmproxy state
+out/
+*.mitm
+*.jsonl
+!tests/fixtures/*.jsonl
+
+# keys and local configuration
+.env
+.env.*
+!demo/sample-repo/.env
+!demo/sample-repo/.env.example
+*.key
+*.pem
+!demo/sample-repo/**/*.pem
+.mitmproxy/
+
+# python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
