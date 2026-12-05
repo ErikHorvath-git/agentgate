@@ -103,8 +103,9 @@ def explain(
     header: str, request_id: str, reasons: list[str], findings: list[dict[str, Any]], footer: str = ""
 ) -> str:
     """The text the agent's user reads: what matched where, never the matched values."""
-    lines = [header, ""]
-    lines += [f"- {reason}" for reason in reasons]
+    lines = [header]
+    if reasons:
+        lines += ["", *(f"- {reason}" for reason in reasons)]
     shown = [f for f in findings if f["action"] != "log"][:12] or findings[:12]
     if shown:
         lines += ["", "Findings (values masked):"]

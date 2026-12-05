@@ -36,7 +36,7 @@ CANARIES = (
     "BEGIN FAKE PRIVATE KEY",
 )
 
-COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+COLOR = (sys.stdout.isatty() or bool(os.environ.get("FORCE_COLOR"))) and not os.environ.get("NO_COLOR")
 
 
 def paint(text: str, code: str) -> str:
@@ -121,19 +121,22 @@ class Demo:
             GATE + "/v1/messages", body, {"content-type": "application/json", "x-api-key": "demo-not-a-key"}
         )[1]
 
-    def report(self, answer: bytes) -> None:
+    def report(self, answer: bytes, brief: bool = False) -> None:
         record = get_json(UI + "/api/requests")["requests"][0]
         detail = get_json(f"{UI}/api/requests/{record['id']}")
         chain = " → ".join(record["states"])
         print(f"  request   {record['id']}   {paint(chain, '1')}")
-        for finding in detail["findings"]:
+        if brief:
+            counts = ", ".join(f"{count} {action}" for action, count in record["counts"].items())
+            print(f"  finding   {counts} (the same findings as above)")
+        for finding in [] if brief else detail["findings"]:
             if finding["action"] != "log" or len(detail["findings"]) <= 4:
                 note = f"  ({finding['note']})" if finding.get("note") else ""
                 print(
                     f"  finding   {finding['action']:<7} {finding['rule']:<20} {finding['scope']:<12} {finding['masked']}{note}"
                 )
         logged = sum(1 for f in detail["findings"] if f["action"] == "log")
-        if logged and len(detail["findings"]) > 4:
+        if logged and len(detail["findings"]) > 4 and not brief:
             print(f"  finding   … and {logged} log-only finding(s)")
         arrived = self.received()
         if not arrived:
@@ -150,11 +153,11 @@ class Demo:
             )
         text = answer_text(answer)
         first = text.splitlines()[0] if text else "(no text)"
-        print(f"  agent     got: {paint(first[:110], '2')}")
+        print(f"  agent     got: {paint(first[:132], '2')}")
 
-    def step(self, title: str, name: str) -> None:
+    def step(self, title: str, name: str, brief: bool = False) -> None:
         print(paint(f"\n▶ {title}", "1;36"))
-        self.report(self.send(name))
+        self.report(self.send(name), brief)
 
     def approval(self) -> None:
         print(
@@ -235,8 +238,12 @@ def main() -> int:
         demo.step("block — the agent read .env and a private key file", "block")
         demo.approval()
         demo.switch_mode("dry_run")
-        demo.step("dry_run — the same redact request: inspected, filtered, re-inspected, not sent", "redact")
-        demo.step("dry_run — the same block request", "block")
+        demo.step(
+            "dry_run — the same redact request: inspected, filtered, re-inspected, not sent",
+            "redact",
+            brief=True,
+        )
+        demo.step("dry_run — the same block request", "block", brief=True)
 
         status = get_json(UI + "/api/status")
         if args.keep:
